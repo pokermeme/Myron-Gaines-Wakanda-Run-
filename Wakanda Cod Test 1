@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cat in the Hat: Wakanda Escape</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d0d12;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #game-container {
+    position: relative;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    border: 3px solid #333;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    background: #1a1a2e;
+  }
+  #controls-hint {
+    margin-top: 12px;
+    font-size: 14px;
+    color: #aaa;
+    letter-spacing: 0.5px;
+  }
+  span.key {
+    background: #2a2a35;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #444;
+    color: #fff;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="960" height="450"></canvas>
+</div>
+<div id="controls-hint">
+  <span class="key">SPACE</span> / <span class="key">↑</span> Jump (Double Jump with Powerup) &nbsp;|&nbsp;
+  <span class="key">↓</span> Crouch &nbsp;|&nbsp;
+  <span class="key">M</span> Mute Audio
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// ==========================================
+// PROCEDURAL WEB AUDIO ENGINE (SFX & BOSS MUSIC)
+// ==========================================
+const AudioEngine = {
+  ctx: null,
+  muted: false,
+  bgmInterval: null,
+  bossMode: false,
+  step: 0,
+
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+
+  playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+    if (this.muted || !this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    if (slideFreq) {
+      osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+    }
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+
+  playJump() { this.playTone(220, 'square', 0.15, 0.08, 520); },
+  playDoubleJump() { this.playTone(350, 'sine', 0.18, 0.1, 780); },
+  playLaser() { this.playTone(900, 'sawtooth', 0.25, 0.08, 120); },
+  playGunshot() {
+    this.playTone(150, 'sawtooth', 0.2, 0.2, 30);
+    this.playTone(80, 'square', 0.3, 0.2, 20);
+  },
+  playExplosion() {
+    this.playTone(100, 'sawtooth', 0.5, 0.25, 15);
+    this.playTone(60, 'square', 0.6, 0.25, 10);
+  },
+  playPowerup() {
+    this.playTone(440, 'sine', 0.1, 0.1);
+    setTimeout(() => this.playTone(554, 'sine', 0.1, 0.1), 70);
+    setTimeout(() => this.playTone(659, 'sine', 0.2, 0.12), 140);
+  },
+  playHurt() { this.playTone(160, 'sawtooth', 0.35, 0.18, 50); },
+
+  startMusic(isBoss = false) {
+    this.stopMusic();
+    this.bossMode = isBoss;
+    this.step = 0;
+    const tempo = isBoss ? 115 : 150; // ms per 16th note
+    const normalBass =;
+    const bossBass = [73.42, 73.42, 77.78, 73.42, 87.31, 73.42, 98.00, 65.41]; // Intense D-Phrygian Boss Riff
+    const bossLead = [293.66, 0, 311.13, 293.66, 349.23, 311.13, 293.66, 261.63];
+
+    this.bgmInterval = setInterval(() => {
+      if (this.muted || !this.ctx || gameState !== 'PLAYING') return;
+      if (!this.bossMode) {
+        const note = normalBass[this.step % normalBass.length];
+        this.playTone(note, 'triangle', 0.12, 0.05);
+      } else {
+        const bNote = bossBass[this.step % bossBass.length];
+        this.playTone(bNote, 'sawtooth', 0.11, 0.07);
+        const lNote = bossLead[this.step % bossLead.length];
+        if (lNote > 0 && this.step % 2 === 0) {
+          this.playTone(lNote, 'square', 0.15, 0.04);
+        }
+      }
+      this.step++;
+    }, tempo);
+  },
+
+  stopMusic() {
+    if (this.bgmInterval) clearInterval(this.bgmInterval);
+  }
+};
+
+// ==========================================
+// GAME CONSTANTS & STATE
+// ==========================================
+const GROUND_Y = 370;
+const GRAVITY = 0.72;
+let gameState = 'START'; // START, PLAYING, VICTORY, GAMEOVER
+let frameCount = 0;
+let distance = 0;
+let gameSpeed = 7.5;
+let screenShake = 0;
+let skyBlend = 0; // 0 = normal night/dusk, 1 = crimson boss sky
+
+// ==========================================
+// ENTITIES & ARRAYS
+// ==========================================
+const player = {
+  x: 240,
+  y: GROUND_Y - 64,
+  w: 38,
+  h: 64,
+  vy: 0,
+  grounded: true,
+  crouching: false,
+  lives: 3,
+  maxLives: 3,
+  invulnTimer: 0,
+  // Powerup states
+  doubleJumpTimer: 0,
+  jumpsUsed: 0,
+  moggingTimer: 0, // Invincibility star mode
+  stutterBubbleTimer: 0
+};
+
+const boss = {
+  x: 85,
+  baseX: 85,
+  y: GROUND_Y - 82,
+  w: 48,
+  h: 82,
+  active: false,
+  hp: 100,
+  maxHp: 100,
+  laserCooldown: 140,
+  attackCounter: 0,
+  slowedTimer: 0, // Charlie Kirk debuff (15s = 900 frames)
+  stunFlash: 0,
+  chargeGlow: 0
+};
+
+let obstacles = [];
+let lasers = [];
+let powerups = [];
+let projectiles = []; // Charlie Kirk & Bullets
+let particles = [];
+let floatingTexts = [];
+let bgBuildings = [];
+
+// Initialize parallax cityscape
+for (let i = 0; i < 14; i++) {
+  bgBuildings.push({
+    x: i * 90,
+    w: 65 + Math.random() * 45,
+    h: 90 + Math.random() * 140,
+    windows: Math.floor(Math.random() * 5) + 2
+  });
+}
+
+// ==========================================
+// INPUT HANDLING
+// ==========================================
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+
+  if (e.code === 'KeyM') {
+    AudioEngine.muted = !AudioEngine.muted;
+  }
+
+  if (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'VICTORY') {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
+      resetGame();
+    }
+    return;
+  }
+
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault();
+    handleJump();
+  }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    e.preventDefault();
+    if (!player.crouching) {
+      player.crouching = true;
+      if (player.grounded) {
+        player.h = 34;
+        player.y = GROUND_Y - 34;
+      } else {
+        player.vy += 6; // Fast fall
+      }
+    }
+  }
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    player.crouching = false;
+    if (player.grounded) {
+      player.h = 64;
+      player.y = GROUND_Y - 64;
+    } else {
+      player.h = 64;
+    }
+  }
+});
+
+canvas.addEventListener('click', () => {
+  if (gameState !== 'PLAYING') resetGame();
+});
+
+function handleJump() {
+  const maxJumps = player.doubleJumpTimer > 0 ? 2 : 1;
+  if (player.grounded) {
+    player.vy = -14.2;
+    player.grounded = false;
+    player.crouching = false;
+    player.h = 64;
+    player.jumpsUsed = 1;
+    AudioEngine.playJump();
+    spawnParticles(player.x + 15, GROUND_Y, '#fff', 6);
+  } else if (player.jumpsUsed < maxJumps) {
+    player.vy = -13.2;
+    player.jumpsUsed++;
+    AudioEngine.playDoubleJump();
+    spawnParticles(player.x + 15, player.y + player.h, '#00f2ff', 10);
+    addFloatingText('DOUBLE JUMP!', player.x, player.y - 10, '#00f2ff');
+  }
+}
+
+// ==========================================
+// GAME RESET & LOOP
+// ==========================================
+function resetGame() {
+  AudioEngine.init();
+  gameState = 'PLAYING';
+  frameCount = 0;
+  distance = 0;
+  gameSpeed = 7.5;
+  skyBlend = 0;
+  screenShake = 0;
+
+  player.y = GROUND_Y - 64;
+  player.h = 64;
+  player.vy = 0;
+  player.grounded = true;
+  player.crouching = false;
+  player.lives = 3;
+  player.invulnTimer = 0;
+  player.doubleJumpTimer = 0;
+  player.jumpsUsed = 0;
+  player.moggingTimer = 0;
+  player.stutterBubbleTimer = 180;
+
+  boss.active = false;
+  boss.hp = 100;
+  boss.laserCooldown = 150;
+  boss.attackCounter = 0;
+  boss.slowedTimer = 0;
+  boss.chargeGlow = 0;
+
+  obstacles = [];
+  lasers = [];
+  powerups = [];
+  projectiles = [];
+  particles = [];
+  floatingTexts = [];
+
+  AudioEngine.startMusic(false);
+  addFloatingText('"T-t-today J-Junior!" (STUTTER DETECTED!)', player.x - 40, player.y - 30, '#ffeb3b');
+}
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: (Math.random() - 0.8) * 7,
+      size: 3 + Math.random() * 4,
+      color,
+      life: 25 + Math.random() * 15
+    });
+  }
+}
+
+function addFloatingText(text, x, y, color = '#fff') {
+  floatingTexts.push({ text, x, y, color, life: 65 });
+}
+
+// ==========================================
+// SPAWNERS (OBSTACLES & WEIGHTED POWERUPS)
+// ==========================================
+let nextObstacleTimer = 70;
+let nextPowerupTimer = 260;
+
+function spawnObstacle() {
+  const roll = Math.random();
+  if (roll < 0.35) {
+    // High flying drone/sign (Requires crouch or careful jump)
+    obstacles.push({
+      type: 'DRONE',
+      x: canvas.width + 40,
+      y: GROUND_Y - 72,
+      w: 54,
+      h: 28
+    });
+  } else if (roll < 0.7) {
+    // Wakanda Boarding Gate / Barrier
+    obstacles.push({
+      type: 'GATE',
+      x: canvas.width + 40,
+      y: GROUND_Y - 48,
+      w: 36,
+      h: 48
+    });
+  } else {
+    // Double Stack Podcast Studio Gear
+    obstacles.push({
+      type: 'STUDIO',
+      x: canvas.width + 40,
+      y: GROUND_Y - 38,
+      w: 58,
+      h: 38
+    });
+  }
+}
+
+function spawnPowerup() {
+  // Weighted probabilities:
+  // Double Jump: Most common (42%)
+  // Second Life: Uncommon (26%)
+  // Charlie Kirk: Rarer (16%)
+  // Gun (Boss only): Very rare (10% during boss)
+  // Mogging Mask: Rarest (6%)
