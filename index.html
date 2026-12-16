@@ -329,7 +329,7 @@ function get(t) {
 
   if (t === 'mask') {
     S.mask = 8;
-    msg('MOGGING MASK — INVINCIBLE!', 2);
+    msg('No Pain Feeler Mask — INVINCIBLE!', 2);
   }
 
   if (t === 'bomb') {
@@ -339,7 +339,7 @@ function get(t) {
       y: G - S.p.y - 40,
       l: 9
     });
-    msg('PODCAST BRO BOMB!', 1.4);
+    msg('Charlie Kirks Mic!', 1.4);
   }
 }
 
@@ -1166,7 +1166,7 @@ function hud() {
     x.strokeRect(252 + sh, 30, 296, 16);
 
     txt(
-      'THE ENFORCER  ' + S.ch.hp + ' HP' +
+      'Myron Gaines  ' + S.ch.hp + ' HP' +
       (S.ch.stun > 0 ? '  · STUNNED ' + Math.ceil(S.ch.stun) : ''),
       400, 25, 13, '#fff'
     );
@@ -1228,7 +1228,7 @@ function draw() {
   if (S.mode === 'title') {
     ov('WAKANDA RUN', [
       'You stuttered while reading The Cat in the Hat.',
-      'The Enforcer is sending you to Wakanda. RUN.',
+      'Myron Gaines is sending you to Wakanda. RUN.',
       '',
       'Jump crates & barrels · duck bats & high lasers · jump low lasers',
       'Grab power-ups. Survive to 2500 m… if you dare.'
@@ -1244,7 +1244,7 @@ function draw() {
 
   if (S.mode === 'win') {
     ov('YOU WIN!', [
-      'The Enforcer is down for the count.',
+      'Myron Gaines is down for the count.',
       'You read the whole book. No stutter.'
     ], 'SPACE or tap to play again');
   }
