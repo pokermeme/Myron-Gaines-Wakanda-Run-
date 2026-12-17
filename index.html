@@ -1036,5 +1036,6 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 </script>
+<audio id="wakanda-audio" src="./wakanda-background-music.mp3" preload="auto" loop></audio><script>const a=document.getElementById('wakanda-audio');document.addEventListener('click',()=>a.paused?a.play().catch(()=>{}):0);document.addEventListener('visibilitychange',()=>document.hidden?a.pause():0);</script>
 </body>
 </html>
