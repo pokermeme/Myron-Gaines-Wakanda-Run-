@@ -1,13 +1,1 @@
-const bgMusic = new Audio("Wakanda-Run-Audio-fixed.mp3");
-bgMusic.loop = true;
-bgMusic.volume = 0.4;
-function start(){
-  audioStart();
-  reset();
-  S.mode="play";
 
-  bgMusic.currentTime = 0;
-  bgMusic.play().catch(err => console.log("Music error:", err));
-
-  message("RUN! MYRON IS RIGHT BEHIND YOU!");
-}
