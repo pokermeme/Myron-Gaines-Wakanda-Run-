@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wakanda Run: Night Edition</title>
-<meta name="claude:search" content="Full-screen night-time endless runner like the offline dino game with a main menu, shop with skins and power-ups, three difficulties, boss fights, waves of secret police and a leaderboard. You carry a Cat in the Hat book while Myron Gaines chases you.">
+<meta name="claude:search" content="Full-screen night-time endless runner like the offline dino game with a main menu, shop with skins and power-ups, three difficulties, boss fights, waves of secret police and a leaderboard. You carry a Cat in the Hat book while a red-eyed enforcer chases you.">
 <style>
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -34,7 +34,7 @@ const SK=[
 {id:'ghost',n:'Night Ghost',cost:1500,c:'#8fb4ff',p:'#6d8fe0',h:'#cfe0ff',hat:0,sh:0,w:1,a:'#fff',s:'#cfe0ff',ghost:1}];
 const PSH=[{id:'shield',n:'Shield',cost:250,d:'Absorbs one hit',i:'🛡️'},{id:'magnet',n:'Coin Magnet',cost:200,d:'Pulls in coins & power-ups for 12 s',i:'🧲'},{id:'slow',n:'Slow-Mo',cost:350,d:'World slows down for 6 s',i:'⏳'},{id:'coin2',n:'Double Coins',cost:300,d:'2x coins for 15 s',i:'🪙'}];
 const IC={dj:['⏫','#37e7a1'],life:['❤️','#ff496d'],gun:['🔫','#b5c4d8'],mask:['🎭','#ffcf36'],oldmask:['😶','#c99bff'],bomb:['🎙️','#c275ff'],morph:['🧬','#68faff'],chair:['🪑','#8deaff'],shield:['🛡️','#7ad0ff'],magnet:['🧲','#ff7a7a'],slow:['⏳','#ffd27a'],coin2:['🪙','#ffe14d']};
-const BN={enf:'Myron Gaines',lib:'THE LIBRARIAN',cat:'THE HAT KING'};
+const BN={enf:'THE ENFORCER',lib:'THE LIBRARIAN',cat:'THE HAT KING'};
 const skin=()=>SK.find(s=>s.id===SAVE.skin)||SK[0];
 /* ---------- state ---------- */
 let S,BT=[],K={down:0},mouse={x:-1,y:-1},muted=false,editName=false,tab='skins',lbTab=0;
@@ -278,7 +278,7 @@ function controls(){ctx.fillStyle='rgba(5,3,12,.9)';ctx.fillRect(0,0,W,H);glow('
 function credits(){ctx.fillStyle='rgba(5,3,12,.92)';ctx.fillRect(0,0,W,H);glow('CREDITS',500,80,40,'#fff','#ff2a4a');glow('WAKANDA RUN: NIGHT EDITION',500,170,26,'#ffe9ec','#ff2a4a');text('Created & owned by',500,230,18,'#cbb');glow('POKERMEME',500,285,48,'#ffd23f','#a50');text('All characters, bosses and skins are fictional.',500,350,14,'#9a8a95');text('Thanks for playing!',500,380,16,'#7ef0b1');back()}
 function overScreen(){ctx.fillStyle='rgba(5,2,11,.86)';ctx.fillRect(0,0,W,H);glow('SENT TO WAKANDA',500,130,46,'#ff536c','#f02');
 text('You made it '+S.sc+' metres',500,190,22);text('Best: '+SAVE.best+' m',500,222,16,'#b9aab5');text('+'+S.earn+' coins earned  (🪙 '+SAVE.coins+')',500,256,18,'#ffe14d');
-text(S.bi>0?'Bosses defeated: '+S.bi+'/3':'Myron Gaines is still undefeated.',500,290,15,'#9ecbff');
+text(S.bi>0?'Bosses defeated: '+S.bi+'/3':'The Enforcer is still undefeated.',500,290,15,'#9ecbff');
 button('RETRY',300,330,190,52,start,1,22);button('MENU',510,330,190,52,toMenu,0,22)}
 function pauseScreen(){ctx.fillStyle='rgba(5,2,11,.8)';ctx.fillRect(0,0,W,H);glow('PAUSED',500,190,48,'#fff','#ff2a4a');button('RESUME',300,250,190,52,()=>{S.paused=false;if(!muted)bgmPlay()},1,22);button('QUIT TO MENU',510,250,190,52,toMenu,0,20)}
 /* ---------- intro cutscene ---------- */
